@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Alarm</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0f0f0f;
+      color: #e0e0e0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 40px;
+    }
+
+    #clock {
+      font-size: 96px;
+      font-weight: bold;
+      letter-spacing: 4px;
+      color: #ffffff;
+      transition: color 0.2s;
+    }
+
+    #clock.ringing {
+      animation: blink 0.5s step-start infinite;
+      color: #ff4444;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0.2; }
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    label {
+      font-size: 13px;
+      color: #888;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    input[type="time"] {
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 32px;
+      font-family: 'Courier New', monospace;
+      padding: 12px 20px;
+      outline: none;
+      cursor: pointer;
+      text-align: center;
+    }
+
+    input[type="time"]:focus {
+      border-color: #555;
+    }
+
+    .buttons {
+      display: flex;
+      gap: 12px;
+    }
+
+    button {
+      padding: 12px 32px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+
+    button:hover { opacity: 0.8; }
+
+    #setBtn {
+      background: #ffffff;
+      color: #0f0f0f;
+    }
+
+    #clearBtn {
+      background: #2a2a2a;
+      color: #e0e0e0;
+    }
+
+    #stopBtn {
+      background: #ff4444;
+      color: #fff;
+      display: none;
+    }
+
+    #status {
+      font-size: 13px;
+      color: #555;
+      letter-spacing: 1px;
+      min-height: 18px;
+    }
+
+    #status.active { color: #aaffaa; }
+    #status.ringing { color: #ff4444; }
+  </style>
+</head>
+<body>
+  <div id="clock">00:00:00</div>
+
+  <div class="panel">
+    <label>Set Alarm</label>
+    <input type="time" id="alarmInput">
+    <div class="buttons">
+      <button id="setBtn">SET</button>
+      <button id="clearBtn">CLEAR</button>
+      <button id="stopBtn">STOP</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const clockEl = document.getElementById('clock');
+    const alarmInput = document.getElementById('alarmInput');
+    const setBtn = document.getElementById('setBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const statusEl = document.getElementById('status');
+
+    let alarmTime = null;
+    let ringing = false;
+    let audioCtx = null;
+    let beepInterval = null;
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+
+    function tick() {
+      const now = new Date();
+      const hh = pad(now.getHours());
+      const mm = pad(now.getMinutes());
+      const ss = pad(now.getSeconds());
+      clockEl.textContent = `${hh}:${mm}:${ss}`;
+
+      if (alarmTime && !ringing) {
+        const current = `${hh}:${mm}`;
+        if (current === alarmTime && ss === '00') {
+          startRinging();
+        }
+      }
+    }
+
+    function beep() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.type = 'square';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.4);
+    }
+
+    function startRinging() {
+      ringing = true;
+      clockEl.classList.add('ringing');
+      statusEl.textContent = 'ALARM!';
+      statusEl.className = 'ringing';
+      stopBtn.style.display = 'block';
+      beep();
+      beepInterval = setInterval(beep, 800);
+    }
+
+    function stopRinging() {
+      ringing = false;
+      clearInterval(beepInterval);
+      beepInterval = null;
+      clockEl.classList.remove('ringing');
+      stopBtn.style.display = 'none';
+      alarmTime = null;
+      alarmInput.value = '';
+      statusEl.textContent = '';
+      statusEl.className = '';
+    }
+
+    setBtn.addEventListener('click', () => {
+      const val = alarmInput.value;
+      if (!val) return;
+      if (ringing) stopRinging();
+      alarmTime = val;
+      statusEl.textContent = `ALARM SET → ${val}`;
+      statusEl.className = 'active';
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (ringing) stopRinging();
+      alarmTime = null;
+      alarmInput.value = '';
+      statusEl.textContent = '';
+      statusEl.className = '';
+    });
+
+    stopBtn.addEventListener('click', stopRinging);
+
+    setInterval(tick, 1000);
+    tick();
+  </script>
+</body>
+</html>
